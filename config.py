@@ -287,12 +287,12 @@ RTSP_FPS = 10
 # ===================== AI视觉模型统一配置 =====================
 YOLO_GENERAL_MODEL = "./vision_plugins/shared_models/yolo11n.pt"            # 通用检测模型（违规/车牌共用）
 YOLO_SMOKE_MODEL = "./vision_plugins/violation_detection/models/best_n.pt"  # 抽烟检测模型
-YOLO_DOOR_MODEL = "./vision_plugins/door_status/models/door.pt"             # 门检测模型
+YOLO_DOOR_MODEL = "./vision_plugins/door_status/models/door_det.pt"         # 门检测模型
 YOLO_INFER_IMGSZ = 480                                   # 推理图像尺寸
 YOLO_DEVICE = "cuda:0"                                   # 推理设备
 YOLO_CONFIDENCE = 0.5                                    # 通用置信度
 YOLO_SMOKE_CONFIDENCE = 0.5                              # 抽烟置信度
-YOLO_DOOR_CONFIDENCE = 0.25                              # 门检测置信度
+YOLO_DOOR_CONFIDENCE = 0.4                               # 门检测置信度
 VISION_SAVE_PATH = "./snapshots"                         # 抓拍保存目录
 VISION_JPEG_QUALITY = 100                                # JPEG保存质量
 PREVIEW_WINDOW_WIDTH = 960                               # 预览窗口宽度
