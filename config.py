@@ -57,6 +57,22 @@ INSPECT_AUDIO = {
     "play_card": 0,                               # 播放声卡编号（USB Audio 在 card 2）
 }
 
+# ===================== 双向对讲配置（平台远端原声互传）=====================
+# 平台侧说的话原样播到机器狗扬声器，机器狗麦克风的原声原样传回平台，
+# 开关由巡检平台通过 microphone/voice 配置下发，默认关闭。
+INTERCOM_CONFIG = {
+    "enabled": False,                           # 总开关，默认关闭，由平台下发开启
+    "device": "plughw:YDA31,0",                 # YDA31 USB 声卡
+    "sample_rate": 16000,                       # 采集/播放采样率
+    "channels": 1,                              # 单声道
+    "frame_ms": 40,                             # 单帧时长(ms)，40ms 兼顾延迟与抗抖动
+    "codec": "pcm_s16le",                       # 传输编码：pcm_s16le(无损) / opus(压缩)
+    "jitter_frames": 3,                         # 下行抖动缓冲帧数，越小延迟越低
+    "upstream_enabled": True,                   # 是否把机器狗麦克风原声传回平台
+    "downstream_enabled": True,                 # 是否播放平台下发的原声
+    "auto_mute_voice": True,                    # 开启对讲时自动停掉唤醒词语音循环（防设备抢占）
+}
+
 # ===================== 云台控制(iDS-MCD20M)配置 =====================
 # 云台控制转动速度（1-100）
 PTZ_MOVE_SPEED = 50
@@ -71,17 +87,60 @@ PTZ_CONFIG = {
     "isapi_device_info": "/ISAPI/System/deviceInfo",
     "isapi_ptz_ctrl": "/ISAPI/PTZCtrl/channels/1/continuous",
     "isapi_ptz_status": "/ISAPI/PTZCtrl/channels/1/status",
+    "isapi_ptz_absolute": "/ISAPI/PTZCtrl/channels/1/absolute",  # 绝对角度（azimuth/elevation）
+}
+
+# ===================== 云台绝对定位参数 =====================
+# 巡检平台工单的巡检点带 ptz_pitch / ptz_yaw / ptz_zoom（云台角度），
+# 机器人到达巡检点后先驱动云台转到该角度，再拍照上传。
+#
+# 【云卓 C12PRO 实测结论】（probe/c12pro_speed_calib2.py、c12pro_limits_probe.py、c12pro_abs_probe.py）
+#   · 云台只支持"速度型"指令（GS 段），【没有绝对角度指令】：
+#     12 个段名 × 6 种载荷布局共 72 条候选全部被设备静默忽略（不动也不报错）
+#   · 因此绝对定位只能用【速度指令 + 姿态回传(GAC)闭环】逼近目标角度
+#   · 角度反馈：GAC 姿态报文，单位 0.01°，固定 1Hz 回传
+#   · 实测角速度 ≈ |GS 数值| / 2 °/s（数值 2→1°/s，30→15°/s，100→50°/s）
+#   · 符号：GSY 数值增 → GAC yaw 减；GSP 数值增 → GAC pitch 增
+#   · 停发指令后云台靠自身超时停止，会再多走 1~3°
+#   · 机械限位（GAC 量纲）：yaw ∈ [-100.7, +99.5]，pitch ∈ [-60.0, +90.2]
+#   · 变焦只有步进 ±1 档且无状态回读，无法闭环到绝对倍率
+PTZ_AIM_CONFIG = {
+    "enabled": True,          # 总开关：False 时忽略工单里的云台角度
+    "timeout": 25.0,          # 单个巡检点定位最长耗时（秒）
+    "tolerance": 1.0,         # 角度容差（°），进入容差即认为到位
+    "settle_time": 0.8,       # 到位后稳定等待（秒），等画面稳定再拍照
+    # 零位标定：平台角度 ← GAC 角度 + offset
+    # 云台机械零位与平台零位不一致时，在这两个值上做一次性修正
+    "yaw_offset": 0.0,        # yaw 零位偏置（°）
+    "pitch_offset": 0.0,      # pitch 零位偏置（°）
+    # 机械限位（超出直接夹到边界，不做无谓追踪）
+    "yaw_range": (-100.0, 99.0),
+    "pitch_range": (-60.0, 90.0),
+    # 速度档位：闭环时按剩余角度选档，角速度 = 数值/2 °/s
+    "min_speed": 2,           # 最小速度数值（2 → 1°/s，用于末端微调）
+    "max_speed": 100,         # 最大速度数值（100 → 50°/s）
+    # 拍照完成后是否把云台送回归零位（正前方水平）
+    "return_home": True,
+    "home_pose": {"yaw": 0.0, "pitch": 0.0},
+    # 变焦：云台只有步进 ±1 档、且不回读档位（无法确认当前是第几档），
+    # 平台 ptz_zoom 的档位语义也未与平台侧对齐，因此默认不自动下发，
+    # 需要时置为 "absolute"（按影子档位定位）再开启
+    "zoom_mode": "off",       # "off"=不处理 | "absolute"=按影子档位定位
+    "zoom_initial_level": 1,  # 云台上电时的变焦档位（影子计数初值）
+    "zoom_step_limit": 30,    # 单次变焦最大步数，防止越调越偏
 }
 
 # ===================== C12PRO 双光云台相机配置 =====================
 # 云卓 SkyDroid C12PRO：可见光 + 红外热成像，控制走 UDP 5000，视频走 RTSP
 C12PRO_CONFIG = {
-    "ip": "192.168.123.66",          # 相机静态 IP（已手动从 192.168.144.108 改到此）
+    "ip": "192.168.123.66",          # 相机静态 IP
     "control_port": 5000,            # UDP 控制端口
     "visible_port": 554,             # 可见光 RTSP 端口
     "infrared_port": 555,            # 红外 RTSP 端口
     "visible_path": "/stream=1",     # 可见光流路径
     "infrared_path": "/stream=2",    # 热成像流路径
+    # 初始化时把可见光默认变焦上抬的档位数（上电默认档位未知，按相对步进 +N 档）
+    "default_zoom_boost": 30,
 }
 C12PRO_VISIBLE_URL = (
     f"rtsp://{C12PRO_CONFIG['ip']}:{C12PRO_CONFIG['visible_port']}"
@@ -97,8 +156,8 @@ STREAM_PUSH_QUALITY = {
     # 可见光主码流（StreamPusher）
     "visible_width": 512,
     "visible_height": 384,
-    "visible_fps": 30,
-    "visible_bitrate": "2000k",
+    "visible_fps": 20,
+    "visible_bitrate": "300k",
 
     # 第二路（FrontCameraPusher：云卓红外 / 机器狗前置相机）
     "thermal_width": 512,
@@ -110,20 +169,20 @@ STREAM_PUSH_QUALITY = {
 # 到达巡检点触发抓拍的分辨率与 JPEG 画质（保存原图+AI标注图 双图都生效）
 SNAPSHOT_QUALITY = {
     "enabled": True,         # False=关闭缩放逻辑（保存的帧直接写盘）
-    "width": 512,            # 目标宽度上限，等比缩放、只缩不放
+    "width": 720,            # 目标宽度上限，等比缩放、只缩不放
     "jpeg_quality": 100,     # JPEG 质量 1-100，100=不量化压缩画质最高（文件比 95 大 2~3 倍）
 }
 # ===================== 相机模式切换 =====================
 # "hikvision_front" = 海康云台 + 机器狗前置相机
 # "c12pro_dual"     = 云卓 C12PRO 可见光 + 红外热成像
-CAMERA_MODE = "hikvision_front"
+CAMERA_MODE = "c12pro_dual"
 # =====================  Web服务器上传配置 =====================
 # 服务器API基础地址（你的公网/内网接口地址）
 SERVER_BASE_URL = "http://58.246.1.50:63402/api"
-# HTTP请求超时时间（单位：秒）
-REQUEST_TIMEOUT = 3
+# HTTP请求超时时间（单位：秒）—— 双图上传数据提至10秒
+REQUEST_TIMEOUT = 10
 # 上传失败重试次数
-UPLOAD_RETRY = 1
+UPLOAD_RETRY = 2
 # 断网时是否本地缓存数据（True=缓存，False=丢弃）
 UPLOAD_CACHE_WHEN_OFFLINE = True
 # API接口路径（统一管理）
@@ -136,10 +195,14 @@ API_PTZ = "robot/ptz"                        # 云台状态上传
 API_PATH_PLANNING = "robot/path"             # 全局规划路径上传
 API_ROBOT_POSITION = "robot/position"        # 机器人位置/轨迹点上传
 API_CHARGE_REPORT = "robot/charge/report"    # 充电状态上传
+API_RTK_REPORT = "robot/rtk/report"          # RTK/GPS 卫星状态上传
 
 # =====================  功能模块开关 =====================
 # Socket.IO远程控制（True=启用，False=禁用，避免连接异常）
 ENABLE_REMOTE_CONTROL = True
+# RTK/GPS 卫星状态周期上报（True=启用5秒一次回传，False=只监听不上传）
+# 配合 RTK_CONFIG.report_interval 控制上报间隔
+ENABLE_RTK_REPORT = False
 # 语音交互模块（True=启用，False=禁用）
 ENABLE_VOICE = False
 # 禁区吸烟检测 (False=启动不加载, 工单触发时按需加载)
@@ -154,6 +217,8 @@ ENABLE_FIRE_EXTINGUISHER = False
 ENABLE_SAFETY_CHECK = False
 # 火情检测 (False=启动不加载, 工单触发时按需加载)
 ENABLE_FIRE_DETECTION = False
+# 水坑检测 (False=启动不加载, 工单触发时按需加载)
+ENABLE_PUDDLE_DETECTION = False
 # 液位检测 (False=启动不加载, 工单触发时按需加载)
 ENABLE_LIQUID_LEVEL = False
 # 跑冒滴漏检测 (False=启动不加载, 工单触发时按需加载)
@@ -183,16 +248,22 @@ METER_TASK_TYPES = {
     "power_inspection_ocr": {"cn": "电力巡检文字识别", "filter": "power"},
     "fire_facility_ocr":    {"cn": "消防设施识别", "filter": "fire"},
 }
+# 抄表插件自动抓拍要跑哪些任务类型（key 取自上面的 METER_TASK_TYPES）
+# 不配置时，meter_reading/plugin.py 的 getattr 会退回默认 ["park_text_ocr"]，
+# 导致车牌识别等类型永远不会被自动抓拍触发。
+# 注意：各类型的过滤规则不同（数字表/快递单号/车牌 各有正则），一次混跑会互相干扰，
+# 按需逐个追加。
+OCR_AUTO_TASK_TYPES = ["park_text_ocr", "plate_recognition", "nameplate_ocr", "fire_facility_ocr"]
 ENABLE_FIRE_DOOR = False             # 消防门状态（开/关）检测
-ENABLE_DOOR_STATUS = False           # 门检测 + 开关状态分类
-ENABLE_WINDOW_STATUS = False         # 窗户检测 + 开关状态分类
+ENABLE_DOOR_STATUS = False           # 门检测 + 开关状态分类（door_status 插件，YOLO 两阶段）
+ENABLE_WINDOW_STATUS = False         # 窗户检测 + 开关状态分类（window_status 插件，YOLO 两阶段）
 ENABLE_TRASH_BIN = False             # 垃圾桶检测（满溢判断）
 ENABLE_ILLEGAL_PARKING = False       # 车辆违停检测（禁停区域+跨位停车）
 ENABLE_TRASH_DETECTION = False       # 垃圾材质检测+溢出判断（12类材质+二分类溢出）
-# 跌倒检测的几何校验阈值（漏报调小如 2.0，误报调大如 4.0）见下方"跌倒检测配置"段
-# ===================== 巡检模式总开关 =====================
-# True  = 开启抓拍 + 报警 + 上传服务器
-# False = 不抓拍、不报警、不上传（默认）
+ENABLE_DOOR_WINDOW = False           # 窗户开关状态检测（红外伪彩多判据融合）
+# ===================== 自主抓拍模式总开关 =====================
+# True  = 开启所有已启用视觉插件的抓拍 + 上传服务器
+# False = 不抓拍、不上传（默认）
 PATROL_MODE = False
 # =====================  视频RTMP推流配置 =====================
 # 推流总开关：False 时不启动任何推流进程，省资源 + 避免推流服务器拒绝连接时刷屏
@@ -248,9 +319,8 @@ AUTO_CHARGE_CONFIG = {
     "buffer_percent": 5,            # 回充缓冲带：SOC ≤ 阈值+5 即进入触发窗口（如20→25区间）
     "poll_interval": 2,            # 电量监听轮询间隔（秒）
     # 判满条件：SOC ≥ full_soc 或 电压 ≥ full_voltage（满足其一、连续确认即判满）
-    # 注意：Go2 是 8S 电池，满电 4.2V×8=33.6V；29.4V 只是额定电压（对应 SOC 才 ~75%），
     # 千万别拿 29.4 当判满电压（31.2V 时 BMS 实际才 82%）。电量百分比以 BMS 的 SOC 为准。
-    "full_soc": 40,               # 判满电量（%），BMS 的 battery_soc 是权威数据
+    "full_soc": 99,               # 判满电量（%），BMS 的 battery_soc 是权威数据
     "full_voltage": 33.0,          # 判满电压（V），取略低于 33.6V 满电的稳妥值
     "full_confirm_seconds": 30,    # 判满防抖：连续满足时长（秒），防电压瞬时抖动
     "charge_timeout": 7200,        # 充电最长等待（秒），超时放弃、继续巡检
@@ -277,7 +347,7 @@ AUTO_CHARGE_CONFIG = {
 
 # ===================== RTSP视频流统一配置 =====================
 PTZ_RTSP_MAIN = f"rtsp://{PTZ_CONFIG['username']}:{PTZ_CONFIG['password']}@{PTZ_CONFIG['ip']}:554/Streaming/Channels/101"
-PTZ_RTSP_SUB = f"rtsp://{PTZ_CONFIG['username']}:{PTZ_CONFIG['password']}@{PTZ_CONFIG['ip']}:554/Streaming/Channels/102"
+PTZ_RTSP_SUB = f"rtsp://{PTZ_CONFIG['username']}:{PTZ_CONFIG['password']}@{PTZ_CONFIG['ip']}:554/Streaming/Channels/101"
 # OpenCV拉流参数
 RTSP_OPEN_OPTIONS = "rtsp_transport;tcp|buffer_size;1024000|stimeout;5000000"
 RTSP_OPEN_TIMEOUT = 3000      # 毫秒
@@ -287,12 +357,12 @@ RTSP_FPS = 10
 # ===================== AI视觉模型统一配置 =====================
 YOLO_GENERAL_MODEL = "./vision_plugins/shared_models/yolo11n.pt"            # 通用检测模型（违规/车牌共用）
 YOLO_SMOKE_MODEL = "./vision_plugins/violation_detection/models/best_n.pt"  # 抽烟检测模型
-YOLO_DOOR_MODEL = "./vision_plugins/door_status/models/door_det.pt"         # 门检测模型
+YOLO_DOOR_MODEL = "./vision_plugins/door_status/models/door.pt"             # 门检测模型
 YOLO_INFER_IMGSZ = 480                                   # 推理图像尺寸
 YOLO_DEVICE = "cuda:0"                                   # 推理设备
 YOLO_CONFIDENCE = 0.5                                    # 通用置信度
 YOLO_SMOKE_CONFIDENCE = 0.5                              # 抽烟置信度
-YOLO_DOOR_CONFIDENCE = 0.4                               # 门检测置信度
+YOLO_DOOR_CONFIDENCE = 0.25                              # 门检测置信度
 VISION_SAVE_PATH = "./snapshots"                         # 抓拍保存目录
 VISION_JPEG_QUALITY = 100                                # JPEG保存质量
 PREVIEW_WINDOW_WIDTH = 960                               # 预览窗口宽度
@@ -317,7 +387,7 @@ CLEANUP_CONFIG = {
 ALARM_CONFIG = {
     # 串口设备："auto"=启动时自动识别（逐口发 Modbus 指令试探回显，USB 编号漂移也不怕）；
     # 也可手写 "/dev/ttyUSB0" 固定串口
-    "port": "auto",
+    "port": "/dev/ttyUSB0",
     "baudrate": 9600,            # 波特率
     "slave_addr": 0xFF,          # Modbus从机地址
     "timeout": 0.5,              # 串口超时
@@ -331,7 +401,7 @@ OCR_CONFIG = {
     "use_gpu": True,
     "show_log": False,
 }
-OCR_CONF_THRESHOLD = 0.5         # OCR置信度
+
 OCR_WORKER_TIMEOUT = 5           # 子进程超时(秒)
 # 新：全图 OCR（vision_plugins.ocr）用下面这些
 OCR_LANG = "ch"
@@ -342,7 +412,7 @@ OCR_SUBPROCESS_PYTHON = "/home/unitree/OCR/.venv_worker/bin/python"  # 狗上路
 OCR_MODEL_DIR = "models/ocr"
 OCR_USE_SERVER_MODEL = True
 OCR_PREFER_V4_MODEL = True
-OCR_CONF_THRESHOLD = 0.28        # 全图 OCR 阈值（原 0.5 对全图偏严）
+
 
 
 # ===================== Socket.IO远程控制配置 =====================
@@ -552,6 +622,17 @@ CHARGE_REPORT_CURRENT = 4.8     # 上报充电电流(A)
 ROBOT_GPS_LAT = 31.2304         # 机器人部署纬度（上海，需按实际填写）
 ROBOT_GPS_LON = 121.4737        # 机器人部署经度（上海，需按实际填写）
 
+# ===================== RTK/GPS 卫星状态配置 =====================
+# 由 hardware/gps_nmea_monitor.py 的 NmeaMonitor 读取 NMEA 报文，
+# 由 network/upload_client.py 的周期定时器上传到巡检平台
+RTK_CONFIG = {
+    "enabled": True,              # 总开关：False 时不启动串口监听/周期上报
+    "port": "/dev/ttyUSB1",       # NMEA 串口设备（与 gps_nmea_monitor.py 默认值一致）
+    "baudrate": 115200,           # 串口波特率
+    "report_interval": 5,         # RTK 状态上报间隔（秒）
+    "serial_timeout": 1,          # 串口读取超时（秒）
+}
+
 # ===================== 导航管理器配置 =====================
 # 导航用网卡（跟随机器人网卡自动检测）
 NAV_NETWORK_INTERFACE = ROBOT_NET_INTERFACE
@@ -584,3 +665,6 @@ FALL_DANGER_LEVEL = "高风险"
 # ==== OCR 加速配置 ====
 OCR_MODEL_TIER = "mobile"
 OCR_BACKEND = "paddle"
+
+# OCR reliability admission threshold (validated on local captures).
+OCR_CONF_THRESHOLD = 0.75

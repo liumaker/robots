@@ -44,6 +44,7 @@ ENABLE_EQUIPMENT_STATUS = _get_cfg("ENABLE_EQUIPMENT_STATUS", False)
 ENABLE_FIRE_EXTINGUISHER = _get_cfg("ENABLE_FIRE_EXTINGUISHER", False)
 ENABLE_SAFETY_CHECK = _get_cfg("ENABLE_SAFETY_CHECK", False)
 ENABLE_FIRE_DETECTION = _get_cfg("ENABLE_FIRE_DETECTION", False)
+ENABLE_PUDDLE_DETECTION = _get_cfg("ENABLE_PUDDLE_DETECTION", False)
 ENABLE_LIQUID_LEVEL = _get_cfg("ENABLE_LIQUID_LEVEL", False)
 ENABLE_LEAKAGE = _get_cfg("ENABLE_LEAKAGE", False)
 ENABLE_ILLEGAL_PARKING = _get_cfg("ENABLE_ILLEGAL_PARKING", False)
@@ -162,16 +163,14 @@ class VisionManager:
                 "module": "vision_plugins.door_status",
                 "class": "DoorStatusPlugin",
                 "enabled": ENABLE_DOOR_STATUS,
-                "kwargs": {"enable_auto_capture": False,
-                           "frame_source": self.capture_frame},
+                "kwargs": {"frame_source": self.capture_frame},
             },
             {
                 "key": "window_status",
                 "module": "vision_plugins.window_status",
                 "class": "WindowStatusPlugin",
                 "enabled": ENABLE_WINDOW_STATUS,
-                "kwargs": {"enable_auto_capture": False,
-                           "frame_source": self.capture_frame},
+                "kwargs": {"frame_source": self.capture_frame},
             },
             {
                 "key": "trash_bin",
@@ -183,7 +182,7 @@ class VisionManager:
             },
             {
                 "key": "no_smoking",
-                "module": "vision_plugins.no_smoking",
+                "module": "vision_plugins.no_smoking.no_smoking",
                 "class": "NoSmokingPlugin",
                 "enabled": ENABLE_NO_SMOKING,
                 "kwargs": {"frame_source": self.capture_frame},
@@ -221,6 +220,13 @@ class VisionManager:
                 "module": "vision_plugins.fire_detection",
                 "class": "FireDetectionPlugin",
                 "enabled": ENABLE_FIRE_DETECTION,
+                "kwargs": {"frame_source": self.capture_frame},
+            },
+            {
+                "key": "puddle_detection",
+                "module": "vision_plugins.puddle_detection",
+                "class": "PuddleDetectionPlugin",
+                "enabled": ENABLE_PUDDLE_DETECTION,
                 "kwargs": {"frame_source": self.capture_frame},
             },
             {
