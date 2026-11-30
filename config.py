@@ -237,6 +237,9 @@ ENABLE_PEDESTRIAN_ZONE = False        # 禁区行人检测（通用 YOLO 检测 
 ENABLE_FALL_DETECTION = False        # 跌倒检测（YOLOv8-Pose + 随机森林）
 ENABLE_LICENSE_PLATE = False         # 车牌识别
 ENABLE_METER_READING = True    # 抄表/文字类 9 合 1 总开关
+ENABLE_HANDWRITING_OCR = False       # 手写识别（False=按需加载）
+ENABLE_GENERAL_OBJECT_DETECTION = False   # 二维码识别
+ENABLE_GENERIC_QR_CODE = True         # 通用二维码识读
 METER_TASK_TYPES = {
     "meter_reading":        {"cn": "数字显示表识别", "filter": "digit"},
     "nameplate_ocr":        {"cn": "工业铭牌识别", "filter": "plate_text"},
@@ -247,6 +250,11 @@ METER_TASK_TYPES = {
     "road_sign_ocr":        {"cn": "道路标识识别", "filter": "sign"},
     "power_inspection_ocr": {"cn": "电力巡检文字识别", "filter": "power"},
     "fire_facility_ocr":    {"cn": "消防设施识别", "filter": "fire"},
+    "business_license_recognition": {"cn": "营业执照识别", "filter": "general"},
+    "bank_card_recognition": {"cn": "银行卡识别", "filter": "general"},
+    "invoice_information_extraction": {"cn": "发票信息提取", "filter": "general"},
+    "driver_license_recognition": {"cn": "驾驶证识别", "filter": "general"},
+    "passport_recognition": {"cn": "护照识别", "filter": "general"},
 }
 # 抄表插件自动抓拍要跑哪些任务类型（key 取自上面的 METER_TASK_TYPES）
 # 不配置时，meter_reading/plugin.py 的 getattr 会退回默认 ["park_text_ocr"]，
@@ -261,6 +269,9 @@ ENABLE_TRASH_BIN = False             # 垃圾桶检测（满溢判断）
 ENABLE_ILLEGAL_PARKING = False       # 车辆违停检测（禁停区域+跨位停车）
 ENABLE_TRASH_DETECTION = False       # 垃圾材质检测+溢出判断（12类材质+二分类溢出）
 ENABLE_DOOR_WINDOW = False           # 窗户开关状态检测（红外伪彩多判据融合）
+ENABLE_FENCE_GAP = False             # 围挡竖缝识别（默认不在启动时加载，巡检任务按需加载）
+ENABLE_CORRIDOR_CLUTTER = False      # 楼道杂物识别（与快递放置联动，按需加载）
+ENABLE_PARCEL_PLACEMENT = False      # 快递放置识别（默认不在启动时加载，巡检任务按需加载）
 # ===================== 自主抓拍模式总开关 =====================
 # True  = 开启所有已启用视觉插件的抓拍 + 上传服务器
 # False = 不抓拍、不上传（默认）
@@ -320,7 +331,7 @@ AUTO_CHARGE_CONFIG = {
     "poll_interval": 2,            # 电量监听轮询间隔（秒）
     # 判满条件：SOC ≥ full_soc 或 电压 ≥ full_voltage（满足其一、连续确认即判满）
     # 千万别拿 29.4 当判满电压（31.2V 时 BMS 实际才 82%）。电量百分比以 BMS 的 SOC 为准。
-    "full_soc": 99,               # 判满电量（%），BMS 的 battery_soc 是权威数据
+    "full_soc": 80,               # 判满电量（%），BMS 的 battery_soc 是权威数据
     "full_voltage": 33.0,          # 判满电压（V），取略低于 33.6V 满电的稳妥值
     "full_confirm_seconds": 30,    # 判满防抖：连续满足时长（秒），防电压瞬时抖动
     "charge_timeout": 7200,        # 充电最长等待（秒），超时放弃、继续巡检
@@ -333,7 +344,7 @@ AUTO_CHARGE_CONFIG = {
     # 充电语音播报（充电等待期间循环播放）
     "audio_enabled": True,                          # 播报开关
     "audio_wav": "./voice_plugins/audio/charge.wav", # 播报音频文件
-    "audio_interval": 30,                           # 播报间隔（秒），默认 30s 一次
+    "audio_interval": 60,                           # 播报间隔（秒），默认 30s 一次
 
     # 姿态动作（对应 unitree_robot 动作表）
     # 充电对接姿态 = "蹲下"(stand_down 趴平)：复刻平台到点联动 stand → stand_down。
@@ -384,6 +395,7 @@ CLEANUP_CONFIG = {
 }
 
 # ===================== 声光报警器(YX-02S)配置 =====================
+# 旧控制板已取消，仅保留给 hardware/bjq_module.py 兼容使用，主程序不再调用
 ALARM_CONFIG = {
     # 串口设备："auto"=启动时自动识别（逐口发 Modbus 指令试探回显，USB 编号漂移也不怕）；
     # 也可手写 "/dev/ttyUSB0" 固定串口
@@ -391,6 +403,15 @@ ALARM_CONFIG = {
     "baudrate": 9600,            # 波特率
     "slave_addr": 0xFF,          # Modbus从机地址
     "timeout": 0.5,              # 串口超时
+}
+
+# ===================== 继电器灯光控制(CH340 两路)配置 =====================
+RELAY_CONFIG = {
+    # 串口设备："auto"=按 CH340 的 VID/PID 自动识别；也可手写 "/dev/ttyUSB0" 固定串口
+    "port": "/dev/ttyUSB1",
+    "baudrate": 9600,
+    "flash_channel": 1,          # 通道1 → 爆闪灯（平台 device_type=alarm）
+    "illumination_channel": 2,   # 通道2 → 照明灯（平台 device_type=lighting）
 }
 
 # ===================== OCR(PaddleOCR)配置 =====================
@@ -412,6 +433,9 @@ OCR_SUBPROCESS_PYTHON = "/home/unitree/OCR/.venv_worker/bin/python"  # 狗上路
 OCR_MODEL_DIR = "models/ocr"
 OCR_USE_SERVER_MODEL = True
 OCR_PREFER_V4_MODEL = True
+
+# 证件 OCR 前端文字：True=只返回逐行字段值，不返回字段名和 JSON 符号
+DOCUMENT_OCR_FRONTEND_VALUES_ONLY = True
 
 
 
@@ -627,7 +651,7 @@ ROBOT_GPS_LON = 121.4737        # 机器人部署经度（上海，需按实际�
 # 由 network/upload_client.py 的周期定时器上传到巡检平台
 RTK_CONFIG = {
     "enabled": True,              # 总开关：False 时不启动串口监听/周期上报
-    "port": "/dev/ttyUSB1",       # NMEA 串口设备（与 gps_nmea_monitor.py 默认值一致）
+    "port": "/dev/ttyUSB0",       # NMEA 串口设备（与 gps_nmea_monitor.py 默认值一致）
     "baudrate": 115200,           # 串口波特率
     "report_interval": 5,         # RTK 状态上报间隔（秒）
     "serial_timeout": 1,          # 串口读取超时（秒）
