@@ -26,6 +26,7 @@ ENABLE_PEDESTRIAN_ZONE = _get_cfg("ENABLE_PEDESTRIAN_ZONE", False)
 ENABLE_FALL_DETECTION = _get_cfg("ENABLE_FALL_DETECTION", False)
 ENABLE_LICENSE_PLATE = _get_cfg("ENABLE_LICENSE_PLATE", False)
 ENABLE_METER_READING = _get_cfg("ENABLE_METER_READING", True)
+ENABLE_HANDWRITING_OCR = _get_cfg("ENABLE_HANDWRITING_OCR", False)
 ENABLE_POINTER_METER_READING = _get_cfg("ENABLE_POINTER_METER_READING", False)
 ENABLE_ANALOG_CLOCK_READING = _get_cfg("ENABLE_ANALOG_CLOCK_READING", False)
 ENABLE_DIGITAL_CLOCK_READING = _get_cfg("ENABLE_DIGITAL_CLOCK_READING", False)
@@ -44,14 +45,16 @@ ENABLE_EQUIPMENT_STATUS = _get_cfg("ENABLE_EQUIPMENT_STATUS", False)
 ENABLE_FIRE_EXTINGUISHER = _get_cfg("ENABLE_FIRE_EXTINGUISHER", False)
 ENABLE_SAFETY_CHECK = _get_cfg("ENABLE_SAFETY_CHECK", False)
 ENABLE_FIRE_DETECTION = _get_cfg("ENABLE_FIRE_DETECTION", False)
-ENABLE_PUDDLE_DETECTION = _get_cfg("ENABLE_PUDDLE_DETECTION", False)
 ENABLE_LIQUID_LEVEL = _get_cfg("ENABLE_LIQUID_LEVEL", False)
 ENABLE_LEAKAGE = _get_cfg("ENABLE_LEAKAGE", False)
 ENABLE_ILLEGAL_PARKING = _get_cfg("ENABLE_ILLEGAL_PARKING", False)
 ENABLE_TRASH_DETECTION = _get_cfg("ENABLE_TRASH_DETECTION", False)
 ENABLE_DOOR_WINDOW = _get_cfg("ENABLE_DOOR_WINDOW", False)
 ENABLE_CORRIDOR_CLUTTER = _get_cfg("ENABLE_CORRIDOR_CLUTTER", False)
+ENABLE_GENERAL_OBJECT_DETECTION = _get_cfg("ENABLE_GENERAL_OBJECT_DETECTION", False)
+ENABLE_GENERIC_QR_CODE = _get_cfg("ENABLE_GENERIC_QR_CODE", False)
 ENABLE_PARCEL_PLACEMENT = _get_cfg("ENABLE_PARCEL_PLACEMENT", False)
+ENABLE_FENCE_GAP = _get_cfg("ENABLE_FENCE_GAP", False)
 FALL_VERIFY_MIN_SCORE = _get_cfg("FALL_VERIFY_MIN_SCORE", 3.0)
 METER_TASK_TYPES = _get_cfg("METER_TASK_TYPES", {"plate_recognition": {"cn": "车牌识别"}})
 
@@ -72,6 +75,7 @@ class VisionManager:
         self.plugin_enabled = {}
         self._on_demand_plugins = set()
         self.configured_capture_plugins = set()  # 按需加载的插件名（区别于启动时加载的）
+        self.capture_workers = {}
 
         # 自主抓拍模式总开关（控制所有视觉插件的抓拍+上传），从config读取初始值
         try:
@@ -127,10 +131,18 @@ class VisionManager:
                 "kwargs": {"frame_source": self.capture_frame},
             },
             {
+                "key": "handwriting_ocr",
+                "module": "vision_plugins.handwriting_ocr",
+                "class": "HandwritingOcrPlugin",
+                "enabled": ENABLE_HANDWRITING_OCR,
+                "kwargs": {"frame_source": self.capture_frame},
+            },
+            {
                 "key": "pointer_meter_reading",
                 "module": "vision_plugins.pointer_meter_reading",
                 "class": "PointerMeterReadingPlugin",
                 "enabled": ENABLE_POINTER_METER_READING,
+                "capture_mode": "worker",
                 "kwargs": {"enable_auto_capture": False,
                            "frame_source": self.capture_frame},
             },
@@ -139,6 +151,7 @@ class VisionManager:
                 "module": "vision_plugins.analog_clock_reading",
                 "class": "AnalogClockReadingPlugin",
                 "enabled": ENABLE_ANALOG_CLOCK_READING,
+                "capture_mode": "worker",
                 "kwargs": {"enable_auto_capture": False,
                            "frame_source": self.capture_frame},
             },
@@ -147,6 +160,7 @@ class VisionManager:
                 "module": "vision_plugins.digital_clock_reading",
                 "class": "DigitalClockReadingPlugin",
                 "enabled": ENABLE_DIGITAL_CLOCK_READING,
+                "capture_mode": "worker",
                 "kwargs": {"enable_auto_capture": False,
                            "frame_source": self.capture_frame},
             },
@@ -163,14 +177,16 @@ class VisionManager:
                 "module": "vision_plugins.door_status",
                 "class": "DoorStatusPlugin",
                 "enabled": ENABLE_DOOR_STATUS,
-                "kwargs": {"frame_source": self.capture_frame},
+                "kwargs": {"enable_auto_capture": False,
+                           "frame_source": self.capture_frame},
             },
             {
                 "key": "window_status",
                 "module": "vision_plugins.window_status",
                 "class": "WindowStatusPlugin",
                 "enabled": ENABLE_WINDOW_STATUS,
-                "kwargs": {"frame_source": self.capture_frame},
+                "kwargs": {"enable_auto_capture": False,
+                           "frame_source": self.capture_frame},
             },
             {
                 "key": "trash_bin",
@@ -182,7 +198,7 @@ class VisionManager:
             },
             {
                 "key": "no_smoking",
-                "module": "vision_plugins.no_smoking.no_smoking",
+                "module": "vision_plugins.no_smoking",
                 "class": "NoSmokingPlugin",
                 "enabled": ENABLE_NO_SMOKING,
                 "kwargs": {"frame_source": self.capture_frame},
@@ -220,13 +236,6 @@ class VisionManager:
                 "module": "vision_plugins.fire_detection",
                 "class": "FireDetectionPlugin",
                 "enabled": ENABLE_FIRE_DETECTION,
-                "kwargs": {"frame_source": self.capture_frame},
-            },
-            {
-                "key": "puddle_detection",
-                "module": "vision_plugins.puddle_detection",
-                "class": "PuddleDetectionPlugin",
-                "enabled": ENABLE_PUDDLE_DETECTION,
                 "kwargs": {"frame_source": self.capture_frame},
             },
             {
@@ -268,6 +277,14 @@ class VisionManager:
                            "frame_source": self.capture_frame},
             },
             {
+                "key": "fence_gap",
+                "module": "vision_plugins.fence_gap",
+                "class": "FenceGapPlugin",
+                "enabled": ENABLE_FENCE_GAP,
+                "kwargs": {"enable_auto_capture": False,
+                           "frame_source": self.capture_frame},
+            },
+            {
                 "key": "door_window",
                 "module": "vision_plugins.door_window",
                 "class": "DoorWindowPlugin",
@@ -284,6 +301,23 @@ class VisionManager:
                 "kwargs": {
                 "enable_auto_capture": False,
                 "frame_source": self.capture_frame },
+            },
+            {
+                "key": "general_object_detection",
+                "module": "vision_plugins.general_object_detection",
+                "class": "GeneralObjectDetectionPlugin",
+                "enabled": ENABLE_GENERAL_OBJECT_DETECTION,
+                "capture_mode": "worker",
+                "kwargs": {
+                "enable_auto_capture": False,
+                "frame_source": self.capture_frame },
+            },
+            {
+                "key": "generic_qr",
+                "module": "vision_plugins.generic_qr",
+                "class": "GenericQrCodePlugin",
+                "enabled": ENABLE_GENERIC_QR_CODE,
+                "kwargs": {"frame_source": self.capture_frame},
             },
         ]
 
@@ -480,6 +514,29 @@ class VisionManager:
             print(f"  ⚠️ {name} 插件按需加载失败: {e}")
             return False
 
+    def _start_capture_worker(self, name):
+        """为没有自带抓拍线程的按需插件启动统一推理 Worker。"""
+        plugin = self.plugins.get(name)
+        if plugin is None:
+            return False
+        worker = self.capture_workers.get(name)
+        if worker is None or worker.closed:
+            from task.auto_capture_executor import RecognitionCaptureWorker
+            worker = RecognitionCaptureWorker(
+                plugin,
+                lambda frame, plugin_name=name: self.infer_with_plugin(
+                    plugin_name, frame
+                ),
+            )
+            self.capture_workers[name] = worker
+        worker.start()
+        return True
+
+    def _stop_capture_worker(self, name):
+        worker = self.capture_workers.get(name)
+        if worker is not None:
+            worker.stop()
+
     def unload_plugin(self, name):
         """卸载插件，释放显存/CPU
 
@@ -487,6 +544,9 @@ class VisionManager:
         """
         if name not in self.plugins:
             return
+        worker = self.capture_workers.pop(name, None)
+        if worker is not None:
+            worker.close()
         try:
             self.plugins[name].close()
             del self.plugins[name]
@@ -512,10 +572,18 @@ class VisionManager:
     def is_plugin_enabled(self, plugin_name):
         return self.plugin_enabled.get(plugin_name, False)
 
+    def _uses_capture_worker(self, plugin_name):
+        """返回插件是否使用统一抓拍/推理 Worker。"""
+        spec = next(
+            (item for item in self.plugin_registry
+             if item["key"] == plugin_name),
+            None,
+        )
+        return bool(spec and spec.get("capture_mode") == "worker")
+
     def set_plugin_enabled(self, plugin_name, enabled):
         if plugin_name in self.plugins:
             self.plugin_enabled[plugin_name] = enabled
-            status = "开启" if enabled else "关闭"
             # 单个插件开关受总开关约束：
             #   - 关闭插件 → 停止该插件抓拍
             #   - 开启插件 → 仅当自主抓拍总开关(self.patrol_mode)为 True 时才启动抓拍，
@@ -523,17 +591,32 @@ class VisionManager:
             try:
                 plugin = self.plugins[plugin_name]
                 if enabled:
-                    if self.patrol_mode and hasattr(plugin, 'start_auto_capture'):
+                    if (
+                        self.patrol_mode
+                        and (
+                            plugin_name in self.configured_capture_plugins
+                            or self._uses_capture_worker(plugin_name)
+                        )
+                    ):
+                        if not self._start_capture_worker(plugin_name):
+                            raise RuntimeError(
+                                f"{plugin_name} 抓拍 Worker 启动失败"
+                            )
+                        print(f"【视觉管理器】{plugin_name} 开启（自动抓拍已同步开启）")
+                    elif self.patrol_mode and hasattr(plugin, 'start_auto_capture'):
                         plugin.start_auto_capture()
                         print(f"【视觉管理器】{plugin_name} 开启（自动抓拍已同步开启）")
                     else:
                         print(f"【视觉管理器】{plugin_name} 开启（自主抓拍总开关关闭，抓拍暂不启动）")
                 else:
-                    if hasattr(plugin, 'stop_auto_capture'):
+                    if plugin_name in self.capture_workers:
+                        self._stop_capture_worker(plugin_name)
+                    elif hasattr(plugin, 'stop_auto_capture'):
                         plugin.stop_auto_capture()
                     print(f"【视觉管理器】{plugin_name} 关闭（自动抓拍已同步关闭）")
             except Exception as e:
                 print(f"⚠️ 插件 {plugin_name} 同步启停抓拍失败: {e}")
+                return False
             return True
         return False
 
@@ -566,7 +649,7 @@ class VisionManager:
                 result_text, plugin_annotated, anomaly_list = plugin.infer(annotated)
                 if plugin_annotated is not None:
                     annotated = plugin_annotated
-                all_result_texts.append(f"[{name}] {result_text}")
+                all_result_texts.append(result_text)
                 all_anomalies.extend(anomaly_list)
             except Exception as e:
                 print(f"⚠️ 插件 {name} 推理异常: {e}")
@@ -600,6 +683,40 @@ class VisionManager:
             return f'推理异常: {e}', frame, []
 
     def infer_task(self, frame, task_type):
+        if task_type in ("parcel_placement", "corridor_clutter"):
+            if frame is None:
+                return "无图像", None, ["组合识别失败"]
+
+            annotated = frame.copy()
+            texts, anomalies = [], []
+            for plugin_name in ("parcel_placement", "corridor_clutter"):
+                try:
+                    # 楼道识别始终读取原图，避免快递框和文字干扰 Qwen。
+                    plugin_input = (
+                        frame.copy()
+                        if plugin_name == "corridor_clutter"
+                        else annotated
+                    )
+                    text, plugin_annotated, plugin_anomalies = (
+                        self.infer_with_plugin(plugin_name, plugin_input)
+                    )
+                except Exception as exc:
+                    text, plugin_annotated, plugin_anomalies = (
+                        f"识别失败：{exc}", annotated, []
+                    )
+
+                if plugin_name == task_type:
+                    result_text = text or "快递放置识别失败，需人工复核"
+                    texts.append(result_text)
+                    if "未发现" not in result_text:
+                        anomalies.append(result_text)
+
+                # 楼道插件没有框，不能让它返回的原图覆盖快递标注图。
+                if plugin_name == "parcel_placement" and plugin_annotated is not None:
+                    annotated = plugin_annotated
+
+            return "；".join(texts), annotated, anomalies
+
         from config import METER_TASK_TYPES
         # 优先派发三个独立读数插件，不能落入通用 OCR 的任务分支。
         reading_task = READING_TASK_TYPES.get(task_type)
@@ -628,6 +745,8 @@ class VisionManager:
             except Exception as exc:
                 # Never fall back to unfiltered full-image OCR for a plate task.
                 return "车牌识别失败", frame, ["车牌识别失败"]
+        if task_type == "handwriting_ocr":
+            return self.infer_with_plugin("handwriting_ocr", frame)
         if task_type in METER_TASK_TYPES:
             if "meter_reading" not in self.plugins:
                 if not self.load_plugin("meter_reading"):
@@ -698,19 +817,35 @@ class VisionManager:
 
     def start_auto_capture(self):
         """对所有已启用插件开启自动抓拍"""
+        failed_plugins = []
         for name, plugin in self.plugins.items():
             if self.plugin_enabled.get(name, False):
                 try:
-                    plugin.start_auto_capture()
+                    if (
+                        name in self.configured_capture_plugins
+                        or self._uses_capture_worker(name)
+                    ):
+                        if not self._start_capture_worker(name):
+                            raise RuntimeError("抓拍 Worker 启动失败")
+                    else:
+                        plugin.start_auto_capture()
                 except Exception as e:
                     print(f"⚠️ 插件 {name} 启动抓拍失败: {e}")
+                    failed_plugins.append(name)
+        if failed_plugins:
+            print(f"❌ 自动抓拍启动失败: {', '.join(failed_plugins)}")
+            return False
         print("✅ 自动抓拍已启动（所有已启用算法）")
+        return True
 
     def stop_auto_capture(self):
         """停止所有插件的自动抓拍"""
-        for plugin in self.plugins.values():
+        for name, plugin in self.plugins.items():
             try:
-                plugin.stop_auto_capture()
+                if name in self.capture_workers:
+                    self._stop_capture_worker(name)
+                else:
+                    plugin.stop_auto_capture()
             except Exception as e:
                 print(f"⚠️ 停止抓拍异常: {e}")
         print("🛑 自动抓拍已停止")
@@ -724,18 +859,27 @@ class VisionManager:
         self.patrol_mode = enabled
         if enabled:
             # 开启自动抓拍
-            self.start_auto_capture()
+            if not self.start_auto_capture():
+                return False
             print("✅ 自主抓拍模式已开启：抓拍、上传全部启用")
+            return True
         else:
             # 关闭自动抓拍
             self.stop_auto_capture()
             print("🛑 自主抓拍模式已关闭：抓拍、上传全部停止")
+            return True
 
     def close(self):
         """关闭所有插件"""
         self.stop_preview()
         self.stop_auto_capture()
         self.capture_running = False
+        for name, worker in list(self.capture_workers.items()):
+            try:
+                worker.close()
+            except Exception as e:
+                print(f"  ⚠️ {name} 抓拍 Worker 关闭失败: {e}")
+        self.capture_workers.clear()
 
         for name, plugin in self.plugins.items():
             try:
