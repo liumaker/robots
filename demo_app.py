@@ -122,6 +122,7 @@ for _p in [
     "vision_plugins/liquid_level/__pycache__",
     "vision_plugins/equipment_status/__pycache__",
     "vision_plugins/meter_reading/__pycache__",
+    "vision_plugins/handwriting_ocr/__pycache__",
     "vision_plugins/license_plate/__pycache__",
     "vision_plugins/fall_detection/__pycache__",
     "vision_plugins/door_window/__pycache__",
@@ -555,6 +556,7 @@ class RemoteController:
                 'license_plate':       'meter_reading',       # 车牌由 OCR 实现
                 'plate_recognition':   'meter_reading',       # 车牌（平台别名）
                 'meter_reading':       'meter_reading',       # 抄表
+                'handwriting_ocr':     'handwriting_ocr',     # 手写识别
                 'trash_bin':           'trash_bin',           # 垃圾桶
                 'no_smoking':          'no_smoking',          # 吸烟
                 'safety_helmet':       'safety_helmet',       # 安全帽
@@ -573,7 +575,8 @@ class RemoteController:
                 'digital_clock_reading': 'digital_clock_reading',  # 数字钟
                 'parcel_placement':    'parcel_placement',
                 'fence_gap':           'fence_gap',           # 围挡竖缝
-                'corridor_clutter':     'corridor_clutter',         # 窗户开关（红外温差）
+                'corridor_clutter':     'corridor_clutter',   # 楼道杂物
+                'general_object_detection': 'general_object_detection',  # 通用物体识别
                 # ===== 历史别名（兼容老平台下发）=====
                 'ocr_meter':           'meter_reading',
                 'door_status':         'door_status',       # 消防门
@@ -584,6 +587,7 @@ class RemoteController:
             ocr_aliases = {'license_plate': 'plate_recognition', 'ocr_meter': 'meter_reading'}
             ocr_types = set(getattr(cfg, 'METER_TASK_TYPES', {}))
             ocr_types.add('plate_recognition')
+            ocr_types.discard('handwriting_ocr')
             for ocr_type in ocr_types:
                 type_to_plugin[ocr_type] = 'meter_reading'
             unsupported_items = [
@@ -602,6 +606,11 @@ class RemoteController:
             plugin_flags = {}
             for tval, pname in type_to_plugin.items():
                 plugin_flags[pname] = plugin_flags.get(pname, False) or (tval in items)
+            # 楼道杂物与快递放置联动：任一开关开启时两个模型都运行。
+            if (plugin_flags.get('parcel_placement')
+                    or plugin_flags.get('corridor_clutter')):
+                plugin_flags['parcel_placement'] = True
+                plugin_flags['corridor_clutter'] = True
 
             # 同步全局 ENABLE_* 开关（与 vision_manager.py 的 import 名一致）
             _ENABLE_KEYS = {
@@ -609,6 +618,7 @@ class RemoteController:
                 'fall':                'ENABLE_FALL_DETECTION',
                 'license_plate':       'ENABLE_LICENSE_PLATE',
                 'meter_reading':       'ENABLE_METER_READING',
+                'handwriting_ocr':     'ENABLE_HANDWRITING_OCR',
                 'door_status':          'ENABLE_DOOR_STATUS',
                 'trash_bin':           'ENABLE_TRASH_BIN',
                 'no_smoking':          'ENABLE_NO_SMOKING',
@@ -627,7 +637,9 @@ class RemoteController:
                 'analog_clock_reading':  'ENABLE_ANALOG_CLOCK_READING',
                 'digital_clock_reading': 'ENABLE_DIGITAL_CLOCK_READING',
                 'parcel_placement':     'ENABLE_PARCEL_PLACEMENT',
+                'corridor_clutter':     'ENABLE_CORRIDOR_CLUTTER',
                 'fence_gap':            'ENABLE_FENCE_GAP',
+                'general_object_detection': 'ENABLE_GENERAL_OBJECT_DETECTION',
 
             }
             for pname, ename in _ENABLE_KEYS.items():
