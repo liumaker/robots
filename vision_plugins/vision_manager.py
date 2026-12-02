@@ -45,6 +45,18 @@ ENABLE_EQUIPMENT_STATUS = _get_cfg("ENABLE_EQUIPMENT_STATUS", False)
 ENABLE_FIRE_EXTINGUISHER = _get_cfg("ENABLE_FIRE_EXTINGUISHER", False)
 ENABLE_SAFETY_CHECK = _get_cfg("ENABLE_SAFETY_CHECK", False)
 ENABLE_FIRE_DETECTION = _get_cfg("ENABLE_FIRE_DETECTION", False)
+ENABLE_SMOKE_PERSON = _get_cfg("ENABLE_SMOKE_PERSON", False)
+SMOKE_PERSON_WEIGHTS = _get_cfg(
+    "SMOKE_PERSON_WEIGHTS",
+    "./vision_plugins/smoke_person/models/smoking_person_yolo26s.pt",
+)
+SMOKE_PERSON_CONFIDENCE = _get_cfg("SMOKE_PERSON_CONFIDENCE", 0.35)
+SMOKE_PERSON_IOU = _get_cfg("SMOKE_PERSON_IOU", 0.45)
+SMOKE_PERSON_DEVICE = _get_cfg("SMOKE_PERSON_DEVICE", "0")
+SMOKE_PERSON_MAX_DIST = _get_cfg("SMOKE_PERSON_MAX_DIST", 0.2)
+SMOKE_PERSON_EVIDENCE_CLASSES = _get_cfg(
+    "SMOKE_PERSON_EVIDENCE_CLASSES", ("Cigarette",)
+)
 ENABLE_PUDDLE_DETECTION = _get_cfg("ENABLE_PUDDLE_DETECTION", False)
 ENABLE_LIQUID_LEVEL = _get_cfg("ENABLE_LIQUID_LEVEL", False)
 ENABLE_LEAKAGE = _get_cfg("ENABLE_LEAKAGE", False)
@@ -238,6 +250,21 @@ class VisionManager:
                 "class": "FireDetectionPlugin",
                 "enabled": ENABLE_FIRE_DETECTION,
                 "kwargs": {"frame_source": self.capture_frame},
+            },
+            {
+                "key": "smoke_person",
+                "module": "vision_plugins.smoke_person.plugin",
+                "class": "SmokePersonPlugin",
+                "enabled": ENABLE_SMOKE_PERSON,
+                "kwargs": {
+                    "frame_source": self.capture_frame,
+                    "weights": SMOKE_PERSON_WEIGHTS,
+                    "device": SMOKE_PERSON_DEVICE,
+                    "conf": SMOKE_PERSON_CONFIDENCE,
+                    "iou": SMOKE_PERSON_IOU,
+                    "smoker_max_dist": SMOKE_PERSON_MAX_DIST,
+                    "evidence_classes": SMOKE_PERSON_EVIDENCE_CLASSES,
+                },
             },
             {
                 "key": "puddle_detection",

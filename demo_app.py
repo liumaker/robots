@@ -146,6 +146,7 @@ for _p in [
     "vision_plugins/trash_bin/__pycache__",
     "vision_plugins/fire_door/__pycache__",
     "vision_plugins/fire_detection/__pycache__",
+    "vision_plugins/smoke_person/__pycache__",
     "vision_plugins/liquid_level/__pycache__",
     "vision_plugins/equipment_status/__pycache__",
     "vision_plugins/meter_reading/__pycache__",
@@ -591,6 +592,7 @@ class RemoteController:
                 'fire_extinguisher':   'fire_extinguisher',   # 灭火器
                 'safety_check':        'safety_check',        # 安全检查
                 'fire_detection':      'fire_detection',      # 火情
+                'smoke_person':        'smoke_person',        # 吸烟人员
                 'puddle_detection':   'puddle_detection',   # 水坑
                 'liquid_level':        'liquid_level',        # 液位
                 'leakage':             'leakage',             # 跑冒滴漏
@@ -648,6 +650,7 @@ class RemoteController:
                 'fire_extinguisher':   'ENABLE_FIRE_EXTINGUISHER',
                 'safety_check':        'ENABLE_SAFETY_CHECK',
                 'fire_detection':      'ENABLE_FIRE_DETECTION',
+                'smoke_person':        'ENABLE_SMOKE_PERSON',
                 'puddle_detection':    'ENABLE_PUDDLE_DETECTION',
                 'liquid_level':        'ENABLE_LIQUID_LEVEL',
                 'leakage':             'ENABLE_LEAKAGE',
