@@ -11,6 +11,9 @@ _os.environ["OMP_NUM_THREADS"] = "1"           # 限制 OpenMP 线程数，避�
 _os.environ["OPENBLAS_NUM_THREADS"] = "1"
 _os.environ["MKL_NUM_THREADS"] = "1"
 _os.environ["ORT_C_API_LOGGING_LEVEL"] = "3"
+# 机器人离线运行时禁止 Ultralytics 在识别线程里自动执行 pip install。
+# 缺少依赖时由插件预检直接报错，避免任务长时间卡在 AutoUpdate。
+_os.environ["YOLO_AUTOINSTALL"] = "False"
 
 # ---------------- 默认日志落盘 ----------------
 # 把 stdout/stderr 同时 tee 到 logs/demo_app_YYYYMMDD_HHMMSS.log，
@@ -52,6 +55,30 @@ _sys.stdout = _Tee(_sys.stdout, _LOG_FILE)
 _sys.stderr = _Tee(_sys.stderr, _LOG_FILE)
 print(f"📝 日志已同时输出到文件: {_LOG_FILE}", flush=True)
 # ---------------------------------------------
+
+# 固定插件运行依赖：优先使用 parcel_placement 内携带的 Ultralytics 版本，
+# 仍使用机器狗原生、与 JetPack 匹配的 PyTorch/CUDA。
+_PROJECT_ROOT = _os.path.dirname(_os.path.abspath(__file__))
+for _PARCEL_RUNTIME_SITE in (
+    _os.path.join(
+        _PROJECT_ROOT,
+        "vision_plugins",
+        "parcel_placement",
+        ".runtime",
+        "site-packages",
+    ),
+    _os.path.join(
+        _PROJECT_ROOT,
+        "parcel_placement",
+        ".runtime",
+        "site-packages",
+    ),
+):
+    if _os.path.isdir(_PARCEL_RUNTIME_SITE):
+        if _PARCEL_RUNTIME_SITE not in _sys.path:
+            _sys.path.insert(1, _PARCEL_RUNTIME_SITE)
+        print(f"📦 插件运行环境: {_PARCEL_RUNTIME_SITE}", flush=True)
+        break
 
 # 静音 transformers 库的 "Disabling PyTorch..." 版本警告（在 import funasr/transformers 之前设置）
 import os as _os_env
