@@ -691,13 +691,13 @@ class VisionManager:
             return f'推理异常: {e}', frame, []
 
     def infer_task(self, frame, task_type):
-        if task_type in ("parcel_placement", "corridor_clutter"):
+        if task_type == "parcel_placement":
             if frame is None:
                 return "无图像", None, ["组合识别失败"]
 
             annotated = frame.copy()
             texts, anomalies = [], []
-            for plugin_name in ("parcel_placement", "corridor_clutter"):
+            for plugin_name in ("parcel_placement",):
                 try:
                     # 楼道识别始终读取原图，避免快递框和文字干扰 Qwen。
                     plugin_input = (
