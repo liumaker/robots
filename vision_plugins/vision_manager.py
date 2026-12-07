@@ -58,6 +58,11 @@ SMOKE_PERSON_EVIDENCE_CLASSES = _get_cfg(
     "SMOKE_PERSON_EVIDENCE_CLASSES", ("Cigarette",)
 )
 ENABLE_PUDDLE_DETECTION = _get_cfg("ENABLE_PUDDLE_DETECTION", False)
+ENABLE_VEST = _get_cfg("ENABLE_VEST", False)
+VEST_WEIGHTS = _get_cfg("VEST_WEIGHTS", "./vision_plugins/vest/models/best.pt")
+VEST_CONFIDENCE = _get_cfg("VEST_CONFIDENCE", 0.35)
+VEST_IOU = _get_cfg("VEST_IOU", 0.45)
+VEST_DEVICE = _get_cfg("VEST_DEVICE", "0")
 ENABLE_LIQUID_LEVEL = _get_cfg("ENABLE_LIQUID_LEVEL", False)
 ENABLE_LEAKAGE = _get_cfg("ENABLE_LEAKAGE", False)
 ENABLE_ILLEGAL_PARKING = _get_cfg("ENABLE_ILLEGAL_PARKING", False)
@@ -264,6 +269,19 @@ class VisionManager:
                     "iou": SMOKE_PERSON_IOU,
                     "smoker_max_dist": SMOKE_PERSON_MAX_DIST,
                     "evidence_classes": SMOKE_PERSON_EVIDENCE_CLASSES,
+                },
+            },
+            {
+                "key": "vest",
+                "module": "vision_plugins.vest",
+                "class": "VestDetectionPlugin",
+                "enabled": ENABLE_VEST,
+                "kwargs": {
+                    "weights": VEST_WEIGHTS,
+                    "conf": VEST_CONFIDENCE,
+                    "iou": VEST_IOU,
+                    "device": VEST_DEVICE,
+                    "frame_source": self.capture_frame,
                 },
             },
             {

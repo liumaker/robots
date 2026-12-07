@@ -587,13 +587,14 @@ class RemoteController:
                 'handwriting_ocr':     'handwriting_ocr',     # 手写识别
                 'trash_bin':           'trash_bin',           # 垃圾桶
                 'no_smoking':          'no_smoking',          # 吸烟
-                'safety_helmet':       'safety_helmet',       # 安全帽
+                'safety_helmet':       'vest',                # 安全帽也由 vest 共用模型检测
                 'equipment_status':    'equipment_status',    # 设备状态
                 'fire_extinguisher':   'fire_extinguisher',   # 灭火器
                 'safety_check':        'safety_check',        # 安全检查
                 'fire_detection':      'fire_detection',      # 火情
                 'smoke_person':        'smoke_person',        # 吸烟人员
                 'puddle_detection':   'puddle_detection',   # 水坑
+                'vest':                'vest',                # 反光衣
                 'liquid_level':        'liquid_level',        # 液位
                 'leakage':             'leakage',             # 跑冒滴漏
                 'illegal_parking':     'illegal_parking',     # 违停
@@ -645,13 +646,13 @@ class RemoteController:
                 'door_status':          'ENABLE_DOOR_STATUS',
                 'trash_bin':           'ENABLE_TRASH_BIN',
                 'no_smoking':          'ENABLE_NO_SMOKING',
-                'safety_helmet':       'ENABLE_SAFETY_HELMET',
                 'equipment_status':    'ENABLE_EQUIPMENT_STATUS',
                 'fire_extinguisher':   'ENABLE_FIRE_EXTINGUISHER',
                 'safety_check':        'ENABLE_SAFETY_CHECK',
                 'fire_detection':      'ENABLE_FIRE_DETECTION',
                 'smoke_person':        'ENABLE_SMOKE_PERSON',
                 'puddle_detection':    'ENABLE_PUDDLE_DETECTION',
+                'vest':                'ENABLE_VEST',
                 'liquid_level':        'ENABLE_LIQUID_LEVEL',
                 'leakage':             'ENABLE_LEAKAGE',
                 'illegal_parking':     'ENABLE_ILLEGAL_PARKING',
